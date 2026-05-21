@@ -1,3 +1,32 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const cheerio = require('cheerio');
+const { findSections } = require('./parse-html');
+
+test('findSections identifies all 4 sections by Chinese names', () => {
+  const html = `
+    <h2>情境對話 Dialogue</h2><p>a</p>
+    <h2>三句必背 Takeaway</h2><p>b</p>
+    <h2>重點單字 Vocabulary Boost</h2><p>c</p>
+    <h2>重點句型 Sentence Patterns</h2><p>d</p>
+  `;
+  const $ = cheerio.load(html);
+  const s = findSections($);
+  assert.ok(s.dialogue, 'dialogue');
+  assert.ok(s.takeaway, 'takeaway');
+  assert.ok(s.vocabulary, 'vocabulary');
+  assert.ok(s.patterns, 'patterns');
+});
+
+test('findSections matches by English text alone', () => {
+  const $ = cheerio.load(
+    '<h2>Dialogue</h2><h2>Takeaway</h2><h2>Vocabulary</h2><h2>Sentence Patterns</h2>'
+  );
+  const s = findSections($);
+  assert.ok(s.dialogue && s.takeaway && s.vocabulary && s.patterns);
+});
+
+test('findSections returns empty object for unrelated H2', () => {
+  const $ = cheerio.load('<h2>Some unrelated heading</h2>');
+  assert.deepEqual(findSections($), {});
+});

@@ -3,4 +3,16 @@
 
 const cheerio = require('cheerio');
 
-module.exports = {};
+function findSections($) {
+  const out = {};
+  $('h2').each((_, el) => {
+    const text = $(el).text().trim();
+    if (/情境對話|Dialogue/i.test(text)) out.dialogue = el;
+    else if (/三句必背|Takeaway/i.test(text)) out.takeaway = el;
+    else if (/重點單字|Vocabulary/i.test(text)) out.vocabulary = el;
+    else if (/重點句型|Sentence Patterns/i.test(text)) out.patterns = el;
+  });
+  return out;
+}
+
+module.exports = { findSections };
