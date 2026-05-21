@@ -99,6 +99,24 @@ function htmlToBlocks($, parentEl) {
         type: 'heading_3',
         heading_3: { rich_text: truncateRichText(nodeToRichText($, node)) },
       });
+    } else if (tag === 'ul') {
+      $(node).children('li').each((_, li) => {
+        blocks.push({
+          type: 'bulleted_list_item',
+          bulleted_list_item: {
+            rich_text: truncateRichText(nodeToRichText($, li)),
+          },
+        });
+      });
+    } else if (tag === 'ol') {
+      $(node).children('li').each((_, li) => {
+        blocks.push({
+          type: 'numbered_list_item',
+          numbered_list_item: {
+            rich_text: truncateRichText(nodeToRichText($, li)),
+          },
+        });
+      });
     }
     // other tags handled in later tasks
   });

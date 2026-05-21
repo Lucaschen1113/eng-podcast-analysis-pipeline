@@ -181,3 +181,19 @@ test('htmlToBlocks skips empty text nodes between tags', () => {
   const blocks = htmlToBlocks($, $('div')[0]);
   assert.equal(blocks.length, 2);
 });
+
+test('htmlToBlocks converts <ul><li> to bulleted_list_item blocks', () => {
+  const $ = cheerio.load('<div><ul><li>a</li><li>b</li></ul></div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks.length, 2);
+  assert.equal(blocks[0].type, 'bulleted_list_item');
+  assert.equal(blocks[0].bulleted_list_item.rich_text[0].text.content, 'a');
+  assert.equal(blocks[1].type, 'bulleted_list_item');
+});
+
+test('htmlToBlocks converts <ol><li> to numbered_list_item blocks', () => {
+  const $ = cheerio.load('<div><ol><li>1st</li><li>2nd</li></ol></div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks[0].type, 'numbered_list_item');
+  assert.equal(blocks[0].numbered_list_item.rich_text[0].text.content, '1st');
+});
