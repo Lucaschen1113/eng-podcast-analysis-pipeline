@@ -77,3 +77,22 @@ test('extractSpotify returns null when no match', () => {
   const $ = cheerio.load('<a href="https://example.com">Other</a>');
   assert.equal(extractSpotify($), null);
 });
+
+const { nodeToRichText } = require('./parse-html');
+
+test('nodeToRichText converts plain text inside a tag', () => {
+  const $ = cheerio.load('<p>hello world</p>');
+  const rt = nodeToRichText($, $('p')[0]);
+  assert.deepEqual(rt, [
+    { type: 'text', text: { content: 'hello world' } },
+  ]);
+});
+
+test('nodeToRichText converts <br> to newline', () => {
+  const $ = cheerio.load('<p>line one<br>line two</p>');
+  const rt = nodeToRichText($, $('p')[0]);
+  assert.equal(rt.length, 3);
+  assert.equal(rt[0].text.content, 'line one');
+  assert.equal(rt[1].text.content, '\n');
+  assert.equal(rt[2].text.content, 'line two');
+});

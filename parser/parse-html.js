@@ -25,4 +25,21 @@ function extractSpotify($) {
   return link.length ? link.attr('href') : null;
 }
 
-module.exports = { findSections, extractApplePodcast, extractSpotify };
+function nodeToRichText($, el) {
+  const out = [];
+  $(el).contents().each((_, node) => {
+    if (node.type === 'text') {
+      if (node.data) out.push({ type: 'text', text: { content: node.data } });
+    } else if (node.type === 'tag') {
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'br') {
+        out.push({ type: 'text', text: { content: '\n' } });
+      } else {
+        out.push({ type: 'text', text: { content: $(node).text() } });
+      }
+    }
+  });
+  return out;
+}
+
+module.exports = { findSections, extractApplePodcast, extractSpotify, nodeToRichText };
