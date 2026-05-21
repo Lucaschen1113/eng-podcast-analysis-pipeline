@@ -117,6 +117,31 @@ function htmlToBlocks($, parentEl) {
           },
         });
       });
+    } else if (tag === 'blockquote') {
+      blocks.push({
+        type: 'quote',
+        quote: { rich_text: truncateRichText(nodeToRichText($, node)) },
+      });
+    } else if (tag === 'details') {
+      const $node = $(node);
+      const summary = $node.children('summary').first();
+      const summaryText = summary.length
+        ? truncateRichText(nodeToRichText($, summary[0]))
+        : [{ type: 'text', text: { content: '...' } }];
+      // build children from everything except <summary>
+      const wrapper = $('<div></div>');
+      $node.children().each((_, child) => {
+        if (child.tagName && child.tagName.toLowerCase() !== 'summary') {
+          wrapper.append($(child).clone());
+        }
+      });
+      blocks.push({
+        type: 'toggle',
+        toggle: {
+          rich_text: summaryText,
+          children: htmlToBlocks($, wrapper[0]),
+        },
+      });
     }
     // other tags handled in later tasks
   });

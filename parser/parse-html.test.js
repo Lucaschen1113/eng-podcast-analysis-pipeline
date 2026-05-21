@@ -197,3 +197,25 @@ test('htmlToBlocks converts <ol><li> to numbered_list_item blocks', () => {
   assert.equal(blocks[0].type, 'numbered_list_item');
   assert.equal(blocks[0].numbered_list_item.rich_text[0].text.content, '1st');
 });
+
+test('htmlToBlocks converts <blockquote> to quote block', () => {
+  const $ = cheerio.load('<div><blockquote>cite me</blockquote></div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks[0].type, 'quote');
+  assert.equal(blocks[0].quote.rich_text[0].text.content, 'cite me');
+});
+
+test('htmlToBlocks converts <details><summary> to toggle block', () => {
+  const $ = cheerio.load(
+    '<div><details><summary>EN line</summary><p>中文翻譯</p></details></div>'
+  );
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks[0].type, 'toggle');
+  assert.equal(blocks[0].toggle.rich_text[0].text.content, 'EN line');
+  // children rendered inside the toggle
+  assert.equal(blocks[0].toggle.children[0].type, 'paragraph');
+  assert.equal(
+    blocks[0].toggle.children[0].paragraph.rich_text[0].text.content,
+    '中文翻譯'
+  );
+});
