@@ -1,0 +1,15 @@
+{
+  "name": "eng-podcast-analysis-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Daily Business English podcast → Notion pipeline",
+  "scripts": {
+    "test": "node --test 'parser/*.test.js'"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
