@@ -30,3 +30,28 @@ test('findSections returns empty object for unrelated H2', () => {
   const $ = cheerio.load('<h2>Some unrelated heading</h2>');
   assert.deepEqual(findSections($), {});
 });
+
+const { extractApplePodcast } = require('./parse-html');
+
+test('extractApplePodcast returns first podcasts.apple.com href', () => {
+  const $ = cheerio.load(
+    '<a href="https://podcasts.apple.com/show/episode-1">Listen</a>'
+  );
+  assert.equal(
+    extractApplePodcast($),
+    'https://podcasts.apple.com/show/episode-1'
+  );
+});
+
+test('extractApplePodcast returns null when no match', () => {
+  const $ = cheerio.load('<a href="https://example.com">Other</a>');
+  assert.equal(extractApplePodcast($), null);
+});
+
+test('extractApplePodcast picks first if multiple', () => {
+  const $ = cheerio.load(
+    '<a href="https://podcasts.apple.com/a">A</a>' +
+    '<a href="https://podcasts.apple.com/b">B</a>'
+  );
+  assert.equal(extractApplePodcast($), 'https://podcasts.apple.com/a');
+});

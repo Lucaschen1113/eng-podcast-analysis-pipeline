@@ -15,4 +15,9 @@ function findSections($) {
   return out;
 }
 
-module.exports = { findSections };
+function extractApplePodcast($) {
+  const link = $('a[href*="podcasts.apple.com"]').first();
+  return link.length ? link.attr('href') : null;
+}
+
+module.exports = { findSections, extractApplePodcast };
