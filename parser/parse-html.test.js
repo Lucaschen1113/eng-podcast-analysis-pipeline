@@ -219,3 +219,18 @@ test('htmlToBlocks converts <details><summary> to toggle block', () => {
     '中文翻譯'
   );
 });
+
+test('htmlToBlocks recurses into unknown wrapper <div>', () => {
+  const $ = cheerio.load('<div><div class="wp-block"><p>inside</p></div></div>');
+  const blocks = htmlToBlocks($, $('div').first()[0]);
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].type, 'paragraph');
+  assert.equal(blocks[0].paragraph.rich_text[0].text.content, 'inside');
+});
+
+test('htmlToBlocks converts <span> at top level to paragraph fallback', () => {
+  const $ = cheerio.load('<div><span>leftover</span></div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks[0].type, 'paragraph');
+  assert.equal(blocks[0].paragraph.rich_text[0].text.content, 'leftover');
+});

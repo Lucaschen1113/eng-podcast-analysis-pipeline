@@ -142,8 +142,23 @@ function htmlToBlocks($, parentEl) {
           children: htmlToBlocks($, wrapper[0]),
         },
       });
+    } else if (tag === 'div' || tag === 'section' || tag === 'article') {
+      // recurse into wrapper
+      blocks.push(...htmlToBlocks($, node));
+    } else {
+      // unknown tag → paragraph with raw text
+      const text = $(node).text().trim();
+      if (text) {
+        blocks.push({
+          type: 'paragraph',
+          paragraph: {
+            rich_text: truncateRichText([
+              { type: 'text', text: { content: text } },
+            ]),
+          },
+        });
+      }
     }
-    // other tags handled in later tasks
   });
   return blocks;
 }
