@@ -55,3 +55,25 @@ test('extractApplePodcast picks first if multiple', () => {
   );
   assert.equal(extractApplePodcast($), 'https://podcasts.apple.com/a');
 });
+
+const { extractSpotify } = require('./parse-html');
+
+test('extractSpotify returns first open.spotify.com href', () => {
+  const $ = cheerio.load(
+    '<a href="https://open.spotify.com/episode/xyz">Listen</a>'
+  );
+  assert.equal(
+    extractSpotify($),
+    'https://open.spotify.com/episode/xyz'
+  );
+});
+
+test('extractSpotify also matches plain spotify.com', () => {
+  const $ = cheerio.load('<a href="https://spotify.com/show/abc">Listen</a>');
+  assert.equal(extractSpotify($), 'https://spotify.com/show/abc');
+});
+
+test('extractSpotify returns null when no match', () => {
+  const $ = cheerio.load('<a href="https://example.com">Other</a>');
+  assert.equal(extractSpotify($), null);
+});

@@ -20,4 +20,9 @@ function extractApplePodcast($) {
   return link.length ? link.attr('href') : null;
 }
 
-module.exports = { findSections, extractApplePodcast };
+function extractSpotify($) {
+  const link = $('a[href*="spotify.com"]').first();
+  return link.length ? link.attr('href') : null;
+}
+
+module.exports = { findSections, extractApplePodcast, extractSpotify };
