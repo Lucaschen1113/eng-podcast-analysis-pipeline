@@ -96,3 +96,31 @@ test('nodeToRichText converts <br> to newline', () => {
   assert.equal(rt[1].text.content, '\n');
   assert.equal(rt[2].text.content, 'line two');
 });
+
+test('nodeToRichText annotates <strong> as bold', () => {
+  const $ = cheerio.load('<p>plain <strong>bold</strong> text</p>');
+  const rt = nodeToRichText($, $('p')[0]);
+  const bold = rt.find((s) => s.text.content === 'bold');
+  assert.ok(bold);
+  assert.deepEqual(bold.annotations, { bold: true });
+});
+
+test('nodeToRichText annotates <em> as italic', () => {
+  const $ = cheerio.load('<p><em>slanted</em></p>');
+  const rt = nodeToRichText($, $('p')[0]);
+  assert.deepEqual(rt[0].annotations, { italic: true });
+});
+
+test('nodeToRichText converts <a href> to link rich_text', () => {
+  const $ = cheerio.load('<p><a href="https://x.com">click</a></p>');
+  const rt = nodeToRichText($, $('p')[0]);
+  assert.equal(rt[0].text.content, 'click');
+  assert.deepEqual(rt[0].text.link, { url: 'https://x.com' });
+});
+
+test('nodeToRichText also recognizes <b> as bold and <i> as italic', () => {
+  const $ = cheerio.load('<p><b>B</b><i>I</i></p>');
+  const rt = nodeToRichText($, $('p')[0]);
+  assert.deepEqual(rt[0].annotations, { bold: true });
+  assert.deepEqual(rt[1].annotations, { italic: true });
+});

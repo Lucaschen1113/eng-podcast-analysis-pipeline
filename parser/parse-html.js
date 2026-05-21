@@ -30,13 +30,32 @@ function nodeToRichText($, el) {
   $(el).contents().each((_, node) => {
     if (node.type === 'text') {
       if (node.data) out.push({ type: 'text', text: { content: node.data } });
-    } else if (node.type === 'tag') {
-      const tag = node.tagName.toLowerCase();
-      if (tag === 'br') {
-        out.push({ type: 'text', text: { content: '\n' } });
-      } else {
-        out.push({ type: 'text', text: { content: $(node).text() } });
-      }
+      return;
+    }
+    if (node.type !== 'tag') return;
+    const tag = node.tagName.toLowerCase();
+    const $node = $(node);
+    if (tag === 'br') {
+      out.push({ type: 'text', text: { content: '\n' } });
+    } else if (tag === 'strong' || tag === 'b') {
+      out.push({
+        type: 'text',
+        text: { content: $node.text() },
+        annotations: { bold: true },
+      });
+    } else if (tag === 'em' || tag === 'i') {
+      out.push({
+        type: 'text',
+        text: { content: $node.text() },
+        annotations: { italic: true },
+      });
+    } else if (tag === 'a') {
+      out.push({
+        type: 'text',
+        text: { content: $node.text(), link: { url: $node.attr('href') } },
+      });
+    } else {
+      out.push({ type: 'text', text: { content: $node.text() } });
     }
   });
   return out;
