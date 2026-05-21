@@ -124,3 +124,31 @@ test('nodeToRichText also recognizes <b> as bold and <i> as italic', () => {
   assert.deepEqual(rt[0].annotations, { bold: true });
   assert.deepEqual(rt[1].annotations, { italic: true });
 });
+
+const { truncateRichText } = require('./parse-html');
+
+test('truncateRichText passes short segments untouched', () => {
+  const input = [{ type: 'text', text: { content: 'hi' } }];
+  assert.deepEqual(truncateRichText(input), input);
+});
+
+test('truncateRichText splits a long segment into 2000-char chunks', () => {
+  const long = 'a'.repeat(2500);
+  const out = truncateRichText([{ type: 'text', text: { content: long } }]);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].text.content.length, 2000);
+  assert.equal(out[1].text.content.length, 500);
+});
+
+test('truncateRichText preserves annotations across splits', () => {
+  const out = truncateRichText([
+    {
+      type: 'text',
+      text: { content: 'x'.repeat(2200) },
+      annotations: { bold: true },
+    },
+  ]);
+  assert.equal(out.length, 2);
+  assert.deepEqual(out[0].annotations, { bold: true });
+  assert.deepEqual(out[1].annotations, { bold: true });
+});

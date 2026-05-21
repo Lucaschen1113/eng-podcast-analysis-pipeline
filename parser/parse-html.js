@@ -61,4 +61,22 @@ function nodeToRichText($, el) {
   return out;
 }
 
-module.exports = { findSections, extractApplePodcast, extractSpotify, nodeToRichText };
+function truncateRichText(richText) {
+  const out = [];
+  for (const seg of richText) {
+    const content = seg.text.content || '';
+    if (content.length <= 2000) {
+      out.push(seg);
+      continue;
+    }
+    for (let i = 0; i < content.length; i += 2000) {
+      out.push({
+        ...seg,
+        text: { ...seg.text, content: content.slice(i, i + 2000) },
+      });
+    }
+  }
+  return out;
+}
+
+module.exports = { findSections, extractApplePodcast, extractSpotify, nodeToRichText, truncateRichText };
