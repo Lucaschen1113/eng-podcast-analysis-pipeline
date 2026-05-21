@@ -79,4 +79,30 @@ function truncateRichText(richText) {
   return out;
 }
 
-module.exports = { findSections, extractApplePodcast, extractSpotify, nodeToRichText, truncateRichText };
+function htmlToBlocks($, parentEl) {
+  const blocks = [];
+  $(parentEl).children().each((_, node) => {
+    const tag = node.tagName && node.tagName.toLowerCase();
+    if (!tag) return;
+    if (tag === 'p') {
+      blocks.push({
+        type: 'paragraph',
+        paragraph: { rich_text: truncateRichText(nodeToRichText($, node)) },
+      });
+    } else if (tag === 'h3') {
+      blocks.push({
+        type: 'heading_3',
+        heading_3: { rich_text: truncateRichText(nodeToRichText($, node)) },
+      });
+    } else if (tag === 'h4') {
+      blocks.push({
+        type: 'heading_3',
+        heading_3: { rich_text: truncateRichText(nodeToRichText($, node)) },
+      });
+    }
+    // other tags handled in later tasks
+  });
+  return blocks;
+}
+
+module.exports = { findSections, extractApplePodcast, extractSpotify, nodeToRichText, truncateRichText, htmlToBlocks };

@@ -152,3 +152,32 @@ test('truncateRichText preserves annotations across splits', () => {
   assert.deepEqual(out[0].annotations, { bold: true });
   assert.deepEqual(out[1].annotations, { bold: true });
 });
+
+const { htmlToBlocks } = require('./parse-html');
+
+test('htmlToBlocks converts <p> to paragraph block', () => {
+  const $ = cheerio.load('<div><p>hello</p></div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].type, 'paragraph');
+  assert.equal(blocks[0].paragraph.rich_text[0].text.content, 'hello');
+});
+
+test('htmlToBlocks converts <h3> to heading_3', () => {
+  const $ = cheerio.load('<div><h3>sub</h3></div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks[0].type, 'heading_3');
+  assert.equal(blocks[0].heading_3.rich_text[0].text.content, 'sub');
+});
+
+test('htmlToBlocks converts <h4> to heading_3 (Notion has no h4)', () => {
+  const $ = cheerio.load('<div><h4>sub4</h4></div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks[0].type, 'heading_3');
+});
+
+test('htmlToBlocks skips empty text nodes between tags', () => {
+  const $ = cheerio.load('<div>\n  <p>a</p>\n  <p>b</p>\n</div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks.length, 2);
+});
