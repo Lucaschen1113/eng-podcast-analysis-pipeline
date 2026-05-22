@@ -1,0 +1,135 @@
+{
+  "name": "Business English Podcast Pipeline",
+  "nodes": [
+    {
+      "id": "node-1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300],
+      "parameters": {
+        "rule": {
+          "interval": [{"field": "hours", "hoursInterval": 6}]
+        }
+      }
+    },
+    {
+      "id": "node-2",
+      "name": "HTTP Query Notion DB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300],
+      "credentials": {
+        "notionApi": {"id": "REPLACE_WITH_CRED_ID", "name": "Notion API"}
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/REPLACE_WITH_DATABASE_ID/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Notion-Version", "value": "2022-06-28"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"page_size\": 100}",
+        "options": {}
+      }
+    },
+    {
+      "id": "node-3",
+      "name": "URL Set Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Notion query returns one item with a `results` array.\nconst items = $input.all();\nconst urls = [];\nfor (const it of items) {\n  const results = it.json.results || [];\n  for (const page of results) {\n    const url = page.properties?.['Source URL']?.url;\n    if (url) urls.push(url);\n  }\n}\nreturn [{ json: { existingUrls: urls } }];"
+      }
+    },
+    {
+      "id": "node-4",
+      "name": "RSS Feed Read",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [900, 300],
+      "parameters": {
+        "url": "https://mjenglishclass.com/category/business-english/feed/",
+        "options": {}
+      }
+    },
+    {
+      "id": "node-5",
+      "name": "Filter + Parse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cheerio = require('cheerio');\n\nfunction findSections($) {\n  const out = {};\n  $('h2').each((_, el) => {\n    const text = $(el).text().trim();\n    if (/情境對話|Dialogue/i.test(text)) out.dialogue = el;\n    else if (/三句必背|Takeaway/i.test(text)) out.takeaway = el;\n    else if (/重點單字|Vocabulary/i.test(text)) out.vocabulary = el;\n    else if (/重點句型|Sentence Patterns/i.test(text)) out.patterns = el;\n  });\n  return out;\n}\n\nfunction extractApplePodcast($) {\n  const link = $('a[href*=\"podcasts.apple.com\"]').first();\n  return link.length ? link.attr('href') : null;\n}\n\nfunction extractSpotify($) {\n  const link = $('a[href*=\"spotify.com\"]').first();\n  return link.length ? link.attr('href') : null;\n}\n\nfunction nodeToRichText($, el) {\n  const out = [];\n  $(el).contents().each((_, node) => {\n    if (node.type === 'text') {\n      if (node.data) out.push({ type: 'text', text: { content: node.data } });\n      return;\n    }\n    if (node.type !== 'tag') return;\n    const tag = node.tagName.toLowerCase();\n    const $node = $(node);\n    if (tag === 'br') {\n      out.push({ type: 'text', text: { content: '\\n' } });\n    } else if (tag === 'strong' || tag === 'b') {\n      out.push({\n        type: 'text',\n        text: { content: $node.text() },\n        annotations: { bold: true },\n      });\n    } else if (tag === 'em' || tag === 'i') {\n      out.push({\n        type: 'text',\n        text: { content: $node.text() },\n        annotations: { italic: true },\n      });\n    } else if (tag === 'a') {\n      out.push({\n        type: 'text',\n        text: { content: $node.text(), link: { url: $node.attr('href') } },\n      });\n    } else {\n      out.push({ type: 'text', text: { content: $node.text() } });\n    }\n  });\n  return out;\n}\n\nfunction truncateRichText(richText) {\n  const out = [];\n  for (const seg of richText) {\n    const content = seg.text.content || '';\n    if (content.length <= 2000) {\n      out.push(seg);\n      continue;\n    }\n    for (let i = 0; i < content.length; i += 2000) {\n      out.push({\n        ...seg,\n        text: { ...seg.text, content: content.slice(i, i + 2000) },\n      });\n    }\n  }\n  return out;\n}\n\nfunction htmlToBlocks($, parentEl) {\n  const blocks = [];\n  $(parentEl).children().each((_, node) => {\n    const tag = node.tagName && node.tagName.toLowerCase();\n    if (!tag) return;\n    if (tag === 'p') {\n      blocks.push({\n        type: 'paragraph',\n        paragraph: { rich_text: truncateRichText(nodeToRichText($, node)) },\n      });\n    } else if (tag === 'h3') {\n      blocks.push({\n        type: 'heading_3',\n        heading_3: { rich_text: truncateRichText(nodeToRichText($, node)) },\n      });\n    } else if (tag === 'h4') {\n      blocks.push({\n        type: 'heading_3',\n        heading_3: { rich_text: truncateRichText(nodeToRichText($, node)) },\n      });\n    } else if (tag === 'ul') {\n      $(node).children('li').each((_, li) => {\n        blocks.push({\n          type: 'bulleted_list_item',\n          bulleted_list_item: {\n            rich_text: truncateRichText(nodeToRichText($, li)),\n          },\n        });\n      });\n    } else if (tag === 'ol') {\n      $(node).children('li').each((_, li) => {\n        blocks.push({\n          type: 'numbered_list_item',\n          numbered_list_item: {\n            rich_text: truncateRichText(nodeToRichText($, li)),\n          },\n        });\n      });\n    } else if (tag === 'blockquote') {\n      blocks.push({\n        type: 'quote',\n        quote: { rich_text: truncateRichText(nodeToRichText($, node)) },\n      });\n    } else if (tag === 'details') {\n      const $node = $(node);\n      const summary = $node.children('summary').first();\n      const summaryText = summary.length\n        ? truncateRichText(nodeToRichText($, summary[0]))\n        : [{ type: 'text', text: { content: '...' } }];\n      // build children from everything except <summary>\n      const wrapper = $('<div></div>');\n      $node.children().each((_, child) => {\n        if (child.tagName && child.tagName.toLowerCase() !== 'summary') {\n          wrapper.append($(child).clone());\n        }\n      });\n      blocks.push({\n        type: 'toggle',\n        toggle: {\n          rich_text: summaryText,\n          children: htmlToBlocks($, wrapper[0]),\n        },\n      });\n    } else if (tag === 'img') {\n      const src = $(node).attr('src');\n      if (src && /^https?:\\/\\//.test(src)) {\n        blocks.push({\n          type: 'image',\n          image: { type: 'external', external: { url: src } },\n        });\n      }\n    } else if (tag === 'div' || tag === 'section' || tag === 'article') {\n      // recurse into wrapper\n      blocks.push(...htmlToBlocks($, node));\n    } else {\n      // unknown tag → paragraph with raw text\n      const text = $(node).text().trim();\n      if (text) {\n        blocks.push({\n          type: 'paragraph',\n          paragraph: {\n            rich_text: truncateRichText([\n              { type: 'text', text: { content: text } },\n            ]),\n          },\n        });\n      }\n    }\n  });\n  return blocks;\n}\n\nfunction capBlocks(blocks) {\n  if (blocks.length <= 100) return blocks;\n  const kept = blocks.slice(0, 99);\n  kept.push({\n    type: 'paragraph',\n    paragraph: {\n      rich_text: [\n        {\n          type: 'text',\n          text: {\n            content: `[truncated: ${blocks.length - 99} more blocks omitted to fit Notion's 100-block limit]`,\n          },\n          annotations: { italic: true },\n        },\n      ],\n    },\n  });\n  return kept;\n}\n\n/**\n * Given an array of {heading, contentBlocks} sections plus optional footer blocks,\n * distribute the 100-block Notion limit across sections proportionally while\n * guaranteeing every section heading appears.  Footer blocks are kept whole\n * (they are always short: ≤3 bullets).\n */\nfunction capSections(sections, footerBlocks) {\n  const LIMIT = 100;\n  const footerLen = footerBlocks.length; // headingBlock + ≤2 bullets\n  const available = LIMIT - footerLen;\n\n  // Count how many headings exist among provided sections\n  const presentSections = sections.filter((s) => s.contentBlocks !== null);\n  const headingSlots = presentSections.length; // one per section\n  const contentBudget = available - headingSlots;\n\n  if (contentBudget <= 0) {\n    // Edge case: so many sections+footer that only headings fit\n    const out = [];\n    for (const s of presentSections) out.push(s.heading);\n    out.push(...footerBlocks);\n    return out.slice(0, LIMIT);\n  }\n\n  // Total raw content blocks\n  const totalContent = presentSections.reduce(\n    (acc, s) => acc + s.contentBlocks.length,\n    0\n  );\n\n  const out = [];\n  for (const s of presentSections) {\n    out.push(s.heading);\n    if (totalContent === 0) continue;\n    // Proportional budget for this section's content\n    const budget = Math.max(\n      1,\n      Math.floor((s.contentBlocks.length / totalContent) * contentBudget)\n    );\n    const kept = s.contentBlocks.slice(0, budget);\n    out.push(...kept);\n  }\n\n  // Append footer (listen section)\n  out.push(...footerBlocks);\n\n  // Final safety clamp (rounding may push 1 over)\n  return out.slice(0, LIMIT);\n}\n\nconst SECTION_HEADINGS = [\n  { key: 'dialogue', label: '情境對話 Dialogue' },\n  { key: 'takeaway', label: '三句必背 Takeaway' },\n  { key: 'vocabulary', label: '重點單字 Vocabulary Boost' },\n  { key: 'patterns', label: '重點句型 Sentence Patterns' },\n];\n\nfunction isoDate(pubDate) {\n  if (pubDate == null) return null;\n  const d = new Date(pubDate);\n  if (Number.isNaN(d.getTime())) return null;\n  return d.toISOString().slice(0, 10);\n}\n\nfunction headingBlock(text) {\n  return {\n    type: 'heading_2',\n    heading_2: { rich_text: [{ type: 'text', text: { content: text } }] },\n  };\n}\n\nfunction sectionBetweenHeadings($, startEl) {\n  // collect siblings after startEl until next <h2>\n  const wrapper = $('<div></div>');\n  let cur = startEl.next;\n  while (cur) {\n    if (cur.type === 'tag' && cur.tagName && cur.tagName.toLowerCase() === 'h2') break;\n    wrapper.append($(cur).clone());\n    cur = cur.next;\n  }\n  return htmlToBlocks($, wrapper[0]);\n}\n\nfunction parsePost(item) {\n  const baseProps = {\n    Title: { title: [{ type: 'text', text: { content: item.title || '' } }] },\n    'Source URL': { url: item.link || null },\n    'Published Date': isoDate(item.pubDate)\n      ? { date: { start: isoDate(item.pubDate) } }\n      : { date: null },\n  };\n\n  if (!item.contentEncoded) {\n    return {\n      properties: {\n        ...baseProps,\n        Status: { select: { name: 'Failed' } },\n        'Apple Podcast': { url: null },\n        Spotify: { url: null },\n      },\n      children: [\n        {\n          type: 'callout',\n          callout: {\n            icon: { type: 'emoji', emoji: '⚠️' },\n            rich_text: [\n              {\n                type: 'text',\n                text: { content: 'Parse failed: missing contentEncoded' },\n              },\n            ],\n          },\n        },\n      ],\n    };\n  }\n\n  try {\n    const $ = cheerio.load(item.contentEncoded);\n    const sections = findSections($);\n    const apple = extractApplePodcast($);\n    const spotify = extractSpotify($);\n\n    const sectionData = SECTION_HEADINGS\n      .filter(({ key }) => sections[key])\n      .map(({ key, label }) => ({\n        heading: headingBlock(label),\n        contentBlocks: sectionBetweenHeadings($, sections[key]),\n      }));\n\n    const footerBlocks = [];\n    if (apple || spotify) {\n      footerBlocks.push(headingBlock('🎧 邊聽邊學'));\n      if (apple) {\n        footerBlocks.push({\n          type: 'bulleted_list_item',\n          bulleted_list_item: {\n            rich_text: [\n              {\n                type: 'text',\n                text: { content: 'Apple Podcast', link: { url: apple } },\n              },\n            ],\n          },\n        });\n      }\n      if (spotify) {\n        footerBlocks.push({\n          type: 'bulleted_list_item',\n          bulleted_list_item: {\n            rich_text: [\n              {\n                type: 'text',\n                text: { content: 'Spotify', link: { url: spotify } },\n              },\n            ],\n          },\n        });\n      }\n    }\n\n    return {\n      properties: {\n        ...baseProps,\n        Status: { select: { name: 'Processed' } },\n        'Apple Podcast': { url: apple },\n        Spotify: { url: spotify },\n      },\n      children: capSections(sectionData, footerBlocks),\n    };\n  } catch (err) {\n    return {\n      properties: {\n        ...baseProps,\n        Status: { select: { name: 'Failed' } },\n        'Apple Podcast': { url: null },\n        Spotify: { url: null },\n      },\n      children: [\n        {\n          type: 'callout',\n          callout: {\n            icon: { type: 'emoji', emoji: '⚠️' },\n            rich_text: [\n              {\n                type: 'text',\n                text: { content: `Parse failed: ${err.message}` },\n              },\n            ],\n          },\n        },\n      ],\n    };\n  }\n}\n\nconst existingUrls = new Set($('URL Set Code').first().json.existingUrls || []);\nconst items = $input.all();\nconst out = [];\nfor (const it of items) {\n  if (existingUrls.has(it.json.link)) continue;\n  const result = parsePost({\n    title: it.json.title,\n    link: it.json.link,\n    pubDate: it.json.pubDate,\n    contentEncoded: it.json['content:encoded'] || it.json.content,\n  });\n  out.push({ json: result });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "node-6",
+      "name": "HTTP Create Notion Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 300],
+      "credentials": {
+        "notionApi": {"id": "REPLACE_WITH_CRED_ID", "name": "Notion API"}
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "Notion-Version", "value": "2022-06-28"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parent: { database_id: 'REPLACE_WITH_DATABASE_ID' }, properties: $json.properties, children: $json.children }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [{"node": "HTTP Query Notion DB", "type": "main", "index": 0}]
+      ]
+    },
+    "HTTP Query Notion DB": {
+      "main": [
+        [{"node": "URL Set Code", "type": "main", "index": 0}]
+      ]
+    },
+    "URL Set Code": {
+      "main": [
+        [{"node": "RSS Feed Read", "type": "main", "index": 0}]
+      ]
+    },
+    "RSS Feed Read": {
+      "main": [
+        [{"node": "Filter + Parse", "type": "main", "index": 0}]
+      ]
+    },
+    "Filter + Parse": {
+      "main": [
+        [{"node": "HTTP Create Notion Page", "type": "main", "index": 0}]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
