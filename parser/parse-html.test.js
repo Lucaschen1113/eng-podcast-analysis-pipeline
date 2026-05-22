@@ -284,3 +284,57 @@ test('capBlocks truncates to 100 and appends a notice', () => {
     /truncated/i
   );
 });
+
+const { parsePost } = require('./parse-html');
+
+test('parsePost produces properties and children from a minimal post', () => {
+  const item = {
+    title: '被 layoff 怎麼用英文反應？',
+    link: 'https://mjenglishclass.com/business-english/reacting-to-tech-layoffs-english',
+    pubDate: 'Wed, 20 May 2026 12:00:00 +0000',
+    contentEncoded: `
+      <h2>情境對話 Dialogue</h2>
+      <p>Brian: I got laid off.</p>
+      <h2>三句必背 Takeaway</h2>
+      <p>Phrase one</p>
+      <h2>重點單字 Vocabulary Boost</h2>
+      <p>layoff (n.) 資遣</p>
+      <h2>重點句型 Sentence Patterns</h2>
+      <p>Pattern 1: I got + past participle</p>
+      <p><a href="https://podcasts.apple.com/show/ep1">Apple</a></p>
+      <p><a href="https://open.spotify.com/episode/ep1">Spotify</a></p>
+    `,
+  };
+  const result = parsePost(item);
+
+  // properties
+  assert.equal(result.properties.Title.title[0].text.content, item.title);
+  assert.equal(result.properties['Source URL'].url, item.link);
+  assert.equal(result.properties['Published Date'].date.start, '2026-05-20');
+  assert.equal(result.properties.Status.select.name, 'Processed');
+  assert.equal(
+    result.properties['Apple Podcast'].url,
+    'https://podcasts.apple.com/show/ep1'
+  );
+  assert.equal(
+    result.properties.Spotify.url,
+    'https://open.spotify.com/episode/ep1'
+  );
+
+  // children: 4 H2 blocks + content + listen H2 + 2 bullets
+  const h2s = result.children.filter((b) => b.type === 'heading_2');
+  assert.equal(h2s.length, 5); // Dialogue, Takeaway, Vocab, Patterns, Listen
+});
+
+test('parsePost marks Status=Failed and includes error callout on parse error', () => {
+  const item = {
+    title: 'bad',
+    link: 'https://example.com/bad',
+    pubDate: 'Wed, 20 May 2026 12:00:00 +0000',
+    contentEncoded: null,
+  };
+  const result = parsePost(item);
+  assert.equal(result.properties.Status.select.name, 'Failed');
+  const callout = result.children.find((b) => b.type === 'callout');
+  assert.ok(callout, 'has an error callout block');
+});

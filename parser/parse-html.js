@@ -191,4 +191,156 @@ function capBlocks(blocks) {
   return kept;
 }
 
-module.exports = { findSections, extractApplePodcast, extractSpotify, nodeToRichText, truncateRichText, htmlToBlocks, capBlocks };
+const SECTION_HEADINGS = [
+  { key: 'dialogue', label: '情境對話 Dialogue' },
+  { key: 'takeaway', label: '三句必背 Takeaway' },
+  { key: 'vocabulary', label: '重點單字 Vocabulary Boost' },
+  { key: 'patterns', label: '重點句型 Sentence Patterns' },
+];
+
+function isoDate(pubDate) {
+  const d = new Date(pubDate);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10);
+}
+
+function headingBlock(text) {
+  return {
+    type: 'heading_2',
+    heading_2: { rich_text: [{ type: 'text', text: { content: text } }] },
+  };
+}
+
+function sectionBetweenHeadings($, startEl) {
+  // collect siblings after startEl until next <h2>
+  const wrapper = $('<div></div>');
+  let cur = startEl.next;
+  while (cur) {
+    if (cur.type === 'tag' && cur.tagName && cur.tagName.toLowerCase() === 'h2') break;
+    wrapper.append($(cur).clone());
+    cur = cur.next;
+  }
+  return htmlToBlocks($, wrapper[0]);
+}
+
+function parsePost(item) {
+  const baseProps = {
+    Title: { title: [{ type: 'text', text: { content: item.title || '' } }] },
+    'Source URL': { url: item.link || null },
+    'Published Date': isoDate(item.pubDate)
+      ? { date: { start: isoDate(item.pubDate) } }
+      : { date: null },
+  };
+
+  if (!item.contentEncoded) {
+    return {
+      properties: {
+        ...baseProps,
+        Status: { select: { name: 'Failed' } },
+        'Apple Podcast': { url: null },
+        Spotify: { url: null },
+      },
+      children: [
+        {
+          type: 'callout',
+          callout: {
+            icon: { type: 'emoji', emoji: '⚠️' },
+            rich_text: [
+              {
+                type: 'text',
+                text: { content: 'Parse failed: missing contentEncoded' },
+              },
+            ],
+          },
+        },
+      ],
+    };
+  }
+
+  try {
+    const $ = cheerio.load(item.contentEncoded);
+    const sections = findSections($);
+    const apple = extractApplePodcast($);
+    const spotify = extractSpotify($);
+
+    const children = [];
+    for (const { key, label } of SECTION_HEADINGS) {
+      if (!sections[key]) continue;
+      children.push(headingBlock(label));
+      children.push(...sectionBetweenHeadings($, sections[key]));
+    }
+    if (apple || spotify) {
+      children.push(headingBlock('🎧 邊聽邊學'));
+      if (apple) {
+        children.push({
+          type: 'bulleted_list_item',
+          bulleted_list_item: {
+            rich_text: [
+              {
+                type: 'text',
+                text: { content: 'Apple Podcast', link: { url: apple } },
+              },
+            ],
+          },
+        });
+      }
+      if (spotify) {
+        children.push({
+          type: 'bulleted_list_item',
+          bulleted_list_item: {
+            rich_text: [
+              {
+                type: 'text',
+                text: { content: 'Spotify', link: { url: spotify } },
+              },
+            ],
+          },
+        });
+      }
+    }
+
+    return {
+      properties: {
+        ...baseProps,
+        Status: { select: { name: 'Processed' } },
+        'Apple Podcast': { url: apple },
+        Spotify: { url: spotify },
+      },
+      children: capBlocks(children),
+    };
+  } catch (err) {
+    return {
+      properties: {
+        ...baseProps,
+        Status: { select: { name: 'Failed' } },
+        'Apple Podcast': { url: null },
+        Spotify: { url: null },
+      },
+      children: [
+        {
+          type: 'callout',
+          callout: {
+            icon: { type: 'emoji', emoji: '⚠️' },
+            rich_text: [
+              {
+                type: 'text',
+                text: { content: `Parse failed: ${err.message}` },
+              },
+            ],
+          },
+        },
+      ],
+    };
+  }
+}
+
+module.exports = {
+  findSections,
+  extractApplePodcast,
+  extractSpotify,
+  nodeToRichText,
+  truncateRichText,
+  htmlToBlocks,
+  capBlocks,
+  parsePost,
+};
