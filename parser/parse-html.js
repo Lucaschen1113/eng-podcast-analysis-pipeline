@@ -171,4 +171,24 @@ function htmlToBlocks($, parentEl) {
   return blocks;
 }
 
-module.exports = { findSections, extractApplePodcast, extractSpotify, nodeToRichText, truncateRichText, htmlToBlocks };
+function capBlocks(blocks) {
+  if (blocks.length <= 100) return blocks;
+  const kept = blocks.slice(0, 99);
+  kept.push({
+    type: 'paragraph',
+    paragraph: {
+      rich_text: [
+        {
+          type: 'text',
+          text: {
+            content: `[truncated: ${blocks.length - 99} more blocks omitted to fit Notion's 100-block limit]`,
+          },
+          annotations: { italic: true },
+        },
+      ],
+    },
+  });
+  return kept;
+}
+
+module.exports = { findSections, extractApplePodcast, extractSpotify, nodeToRichText, truncateRichText, htmlToBlocks, capBlocks };

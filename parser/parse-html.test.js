@@ -260,3 +260,27 @@ test('htmlToBlocks skips <img> with no src', () => {
   const blocks = htmlToBlocks($, $('div')[0]);
   assert.equal(blocks.length, 0);
 });
+
+const { capBlocks } = require('./parse-html');
+
+test('capBlocks passes short arrays untouched', () => {
+  const blocks = new Array(50).fill({
+    type: 'paragraph',
+    paragraph: { rich_text: [{ type: 'text', text: { content: 'x' } }] },
+  });
+  assert.equal(capBlocks(blocks).length, 50);
+});
+
+test('capBlocks truncates to 100 and appends a notice', () => {
+  const blocks = new Array(120).fill({
+    type: 'paragraph',
+    paragraph: { rich_text: [{ type: 'text', text: { content: 'x' } }] },
+  });
+  const out = capBlocks(blocks);
+  assert.equal(out.length, 100);
+  assert.equal(out[99].type, 'paragraph');
+  assert.match(
+    out[99].paragraph.rich_text[0].text.content,
+    /truncated/i
+  );
+});
