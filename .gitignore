@@ -2,3 +2,4 @@ node_modules/
 .DS_Store
 *.log
 .n8n/
+.claude/settings.local.json
