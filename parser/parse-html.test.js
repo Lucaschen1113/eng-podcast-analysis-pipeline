@@ -326,6 +326,16 @@ test('parsePost produces properties and children from a minimal post', () => {
   assert.equal(h2s.length, 5); // Dialogue, Takeaway, Vocab, Patterns, Listen
 });
 
+test('parsePost sets Published Date to null when pubDate is missing', () => {
+  const result = parsePost({
+    title: 'No date',
+    link: 'https://example.com/x',
+    pubDate: null,
+    contentEncoded: '<h2>情境對話 Dialogue</h2><p>test</p>',
+  });
+  assert.equal(result.properties['Published Date'].date, null);
+});
+
 test('parsePost marks Status=Failed and includes error callout on parse error', () => {
   const item = {
     title: 'bad',

@@ -199,6 +199,7 @@ const SECTION_HEADINGS = [
 ];
 
 function isoDate(pubDate) {
+  if (pubDate == null) return null;
   const d = new Date(pubDate);
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString().slice(0, 10);
