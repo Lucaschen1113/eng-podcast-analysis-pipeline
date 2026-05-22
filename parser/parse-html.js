@@ -191,6 +191,56 @@ function capBlocks(blocks) {
   return kept;
 }
 
+/**
+ * Given an array of {heading, contentBlocks} sections plus optional footer blocks,
+ * distribute the 100-block Notion limit across sections proportionally while
+ * guaranteeing every section heading appears.  Footer blocks are kept whole
+ * (they are always short: ≤3 bullets).
+ */
+function capSections(sections, footerBlocks) {
+  const LIMIT = 100;
+  const footerLen = footerBlocks.length; // headingBlock + ≤2 bullets
+  const available = LIMIT - footerLen;
+
+  // Count how many headings exist among provided sections
+  const presentSections = sections.filter((s) => s.contentBlocks !== null);
+  const headingSlots = presentSections.length; // one per section
+  const contentBudget = available - headingSlots;
+
+  if (contentBudget <= 0) {
+    // Edge case: so many sections+footer that only headings fit
+    const out = [];
+    for (const s of presentSections) out.push(s.heading);
+    out.push(...footerBlocks);
+    return out.slice(0, LIMIT);
+  }
+
+  // Total raw content blocks
+  const totalContent = presentSections.reduce(
+    (acc, s) => acc + s.contentBlocks.length,
+    0
+  );
+
+  const out = [];
+  for (const s of presentSections) {
+    out.push(s.heading);
+    if (totalContent === 0) continue;
+    // Proportional budget for this section's content
+    const budget = Math.max(
+      1,
+      Math.floor((s.contentBlocks.length / totalContent) * contentBudget)
+    );
+    const kept = s.contentBlocks.slice(0, budget);
+    out.push(...kept);
+  }
+
+  // Append footer (listen section)
+  out.push(...footerBlocks);
+
+  // Final safety clamp (rounding may push 1 over)
+  return out.slice(0, LIMIT);
+}
+
 const SECTION_HEADINGS = [
   { key: 'dialogue', label: '情境對話 Dialogue' },
   { key: 'takeaway', label: '三句必背 Takeaway' },
@@ -264,16 +314,18 @@ function parsePost(item) {
     const apple = extractApplePodcast($);
     const spotify = extractSpotify($);
 
-    const children = [];
-    for (const { key, label } of SECTION_HEADINGS) {
-      if (!sections[key]) continue;
-      children.push(headingBlock(label));
-      children.push(...sectionBetweenHeadings($, sections[key]));
-    }
+    const sectionData = SECTION_HEADINGS
+      .filter(({ key }) => sections[key])
+      .map(({ key, label }) => ({
+        heading: headingBlock(label),
+        contentBlocks: sectionBetweenHeadings($, sections[key]),
+      }));
+
+    const footerBlocks = [];
     if (apple || spotify) {
-      children.push(headingBlock('🎧 邊聽邊學'));
+      footerBlocks.push(headingBlock('🎧 邊聽邊學'));
       if (apple) {
-        children.push({
+        footerBlocks.push({
           type: 'bulleted_list_item',
           bulleted_list_item: {
             rich_text: [
@@ -286,7 +338,7 @@ function parsePost(item) {
         });
       }
       if (spotify) {
-        children.push({
+        footerBlocks.push({
           type: 'bulleted_list_item',
           bulleted_list_item: {
             rich_text: [
@@ -307,7 +359,7 @@ function parsePost(item) {
         'Apple Podcast': { url: apple },
         Spotify: { url: spotify },
       },
-      children: capBlocks(children),
+      children: capSections(sectionData, footerBlocks),
     };
   } catch (err) {
     return {

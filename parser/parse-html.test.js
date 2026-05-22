@@ -348,3 +348,25 @@ test('parsePost marks Status=Failed and includes error callout on parse error', 
   const callout = result.children.find((b) => b.type === 'callout');
   assert.ok(callout, 'has an error callout block');
 });
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('parsePost handles a real RSS post end-to-end', () => {
+  const html = fs.readFileSync(
+    path.join(__dirname, '__fixtures__/sample-post.html'),
+    'utf8'
+  );
+  const result = parsePost({
+    title: 'Fixture post',
+    link: 'https://mjenglishclass.com/business-english/fixture',
+    pubDate: 'Wed, 20 May 2026 12:00:00 +0000',
+    contentEncoded: html,
+  });
+  assert.equal(result.properties.Status.select.name, 'Processed');
+  // at least 4 H2 section headings
+  const h2s = result.children.filter((b) => b.type === 'heading_2');
+  assert.ok(h2s.length >= 4, `expected ≥4 heading_2, got ${h2s.length}`);
+  // children fit Notion's limit
+  assert.ok(result.children.length <= 100);
+});
