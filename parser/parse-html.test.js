@@ -234,3 +234,29 @@ test('htmlToBlocks converts <span> at top level to paragraph fallback', () => {
   assert.equal(blocks[0].type, 'paragraph');
   assert.equal(blocks[0].paragraph.rich_text[0].text.content, 'leftover');
 });
+
+test('htmlToBlocks converts <img src="http..."> to image block', () => {
+  const $ = cheerio.load(
+    '<div><img src="https://cdn.example.com/a.jpg" /></div>'
+  );
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks[0].type, 'image');
+  assert.deepEqual(blocks[0].image, {
+    type: 'external',
+    external: { url: 'https://cdn.example.com/a.jpg' },
+  });
+});
+
+test('htmlToBlocks skips <img> with data: URL', () => {
+  const $ = cheerio.load(
+    '<div><img src="data:image/png;base64,iVBOR..." /></div>'
+  );
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks.length, 0);
+});
+
+test('htmlToBlocks skips <img> with no src', () => {
+  const $ = cheerio.load('<div><img /></div>');
+  const blocks = htmlToBlocks($, $('div')[0]);
+  assert.equal(blocks.length, 0);
+});

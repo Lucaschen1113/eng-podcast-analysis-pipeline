@@ -142,6 +142,14 @@ function htmlToBlocks($, parentEl) {
           children: htmlToBlocks($, wrapper[0]),
         },
       });
+    } else if (tag === 'img') {
+      const src = $(node).attr('src');
+      if (src && /^https?:\/\//.test(src)) {
+        blocks.push({
+          type: 'image',
+          image: { type: 'external', external: { url: src } },
+        });
+      }
     } else if (tag === 'div' || tag === 'section' || tag === 'article') {
       // recurse into wrapper
       blocks.push(...htmlToBlocks($, node));
