@@ -9,7 +9,7 @@
       "position": [240, 300],
       "parameters": {
         "rule": {
-          "interval": [{"field": "hours", "hoursInterval": 6}]
+          "interval": [{ "field": "hours", "hoursInterval": 6 }]
         }
       }
     },
@@ -20,18 +20,16 @@
       "typeVersion": 4.2,
       "position": [460, 300],
       "credentials": {
-        "notionApi": {"id": "REPLACE_WITH_CRED_ID", "name": "Notion API"}
+        "notionApi": { "id": "REPLACE_WITH_CRED_ID", "name": "Notion API" }
       },
       "parameters": {
         "method": "POST",
-        "url": "=https://api.notion.com/v1/databases/REPLACE_WITH_DATABASE_ID/query",
+        "url": "=https://api.notion.com/v1/databases/368df12bbed580bd8929c46d5cf04f3b/query",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "notionApi",
         "sendHeaders": true,
         "headerParameters": {
-          "parameters": [
-            {"name": "Notion-Version", "value": "2022-06-28"}
-          ]
+          "parameters": [{ "name": "Notion-Version", "value": "2022-06-28" }]
         },
         "sendBody": true,
         "specifyBody": "json",
@@ -81,7 +79,7 @@
       "typeVersion": 4.2,
       "position": [1340, 300],
       "credentials": {
-        "notionApi": {"id": "REPLACE_WITH_CRED_ID", "name": "Notion API"}
+        "notionApi": { "id": "REPLACE_WITH_CRED_ID", "name": "Notion API" }
       },
       "parameters": {
         "method": "POST",
@@ -90,41 +88,31 @@
         "nodeCredentialType": "notionApi",
         "sendHeaders": true,
         "headerParameters": {
-          "parameters": [
-            {"name": "Notion-Version", "value": "2022-06-28"}
-          ]
+          "parameters": [{ "name": "Notion-Version", "value": "2022-06-28" }]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ parent: { database_id: 'REPLACE_WITH_DATABASE_ID' }, properties: $json.properties, children: $json.children }) }}",
+        "jsonBody": "={{ JSON.stringify({ parent: { database_id: '368df12bbed580bd8929c46d5cf04f3b' }, properties: $json.properties, children: $json.children }) }}",
         "options": {}
       }
     }
   ],
   "connections": {
     "Schedule Trigger": {
-      "main": [
-        [{"node": "HTTP Query Notion DB", "type": "main", "index": 0}]
-      ]
+      "main": [[{ "node": "HTTP Query Notion DB", "type": "main", "index": 0 }]]
     },
     "HTTP Query Notion DB": {
-      "main": [
-        [{"node": "URL Set Code", "type": "main", "index": 0}]
-      ]
+      "main": [[{ "node": "URL Set Code", "type": "main", "index": 0 }]]
     },
     "URL Set Code": {
-      "main": [
-        [{"node": "RSS Feed Read", "type": "main", "index": 0}]
-      ]
+      "main": [[{ "node": "RSS Feed Read", "type": "main", "index": 0 }]]
     },
     "RSS Feed Read": {
-      "main": [
-        [{"node": "Filter + Parse", "type": "main", "index": 0}]
-      ]
+      "main": [[{ "node": "Filter + Parse", "type": "main", "index": 0 }]]
     },
     "Filter + Parse": {
       "main": [
-        [{"node": "HTTP Create Notion Page", "type": "main", "index": 0}]
+        [{ "node": "HTTP Create Notion Page", "type": "main", "index": 0 }]
       ]
     }
   },
